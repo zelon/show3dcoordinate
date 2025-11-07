@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D 좌표 시각화</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            opacity: 0.9;
+            font-size: 0.9em;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 0;
+        }
+
+        .input-panel {
+            background: #f8f9fa;
+            padding: 30px;
+            border-right: 1px solid #e0e0e0;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 150px;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .hint {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .clear-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            margin-top: 10px;
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #000;
+        }
+
+        #canvas3d {
+            display: block;
+            width: 100%;
+            height: 600px;
+        }
+
+        .controls-info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.85em;
+        }
+
+        .coord-system-info {
+            position: absolute;
+            top: 60px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.85em;
+        }
+
+        .scale-info {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 0.85em;
+            display: none;
+        }
+
+        .scale-info.visible {
+            display: block;
+        }
+
+        .coordinates-list {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .coordinate-item {
+            background: white;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            border-left: 3px solid #667eea;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .radio-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .radio-option input[type="radio"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .radio-option label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: 400;
+        }
+
+        @media (max-width: 968px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .input-panel {
+                border-right: none;
+                border-bottom: 1px solid #e0e0e0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>3D 좌표 시각화</h1>
+            <p class="subtitle">좌표를 입력하고 3차원 공간에서 확인하세요</p>
+        </div>
+
+        <div class="content">
+            <div class="input-panel">
+                <div class="input-group">
+                    <label for="coordinates">좌표 입력</label>
+                    <textarea id="coordinates" placeholder="1,2,3
+2,3,4
+3,4,5"></textarea>
+                    <p class="hint">한 줄에 하나씩 x,y,z 형식으로 입력하세요</p>
+                </div>
+
+                <div class="input-group">
+                    <label>좌표계 선택</label>
+                    <div class="radio-group">
+                        <div class="radio-option">
+                            <input type="radio" id="coordStandard" name="coordSystem" value="standard" checked>
+                            <label for="coordStandard">표준 3D (X:우, Y:상, Z:전)</label>
+                        </div>
+                        <div class="radio-option">
+                            <input type="radio" id="coordUnreal" name="coordSystem" value="unreal">
+                            <label for="coordUnreal">언리얼 (X:전, Y:우, Z:상)</label>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="drawCoordinates()">좌표 그리기</button>
+                <button class="clear-btn" onclick="clearCanvas()">초기화</button>
+
+                <div class="coordinates-list" id="coordinatesList">
+                    <label>입력된 좌표:</label>
+                </div>
+            </div>
+
+            <div class="canvas-container">
+                <div class="controls-info">
+                    🖱️ 마우스 드래그: 회전 | 🖱️ 휠: 줌
+                </div>
+                <div class="coord-system-info" id="coordSystemInfo">
+                    🎯 표준 3D: 🔴X:우 🟢Y:상 🔵Z:전
+                </div>
+                <div class="scale-info" id="scaleInfo">
+                    📏 스케일: 1:1
+                </div>
+                <div id="canvas3d"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer, controls;
+        let coordinatePoints = [];
+        let pointObjects = [];
+        let lineObject = null;
+        let axisLabels = [];
+        let tickMarks = [];
+        let scaleFactor = 1;
+        let currentMaxCoord = 10;
+        let coordinateSystem = 'standard'; // 'standard' or 'unreal'
+
+        // Named color palette for points
+        const namedColors = [
+            { name: '빨강', hex: '#FF0000', three: 0xFF0000 },
+            { name: '파랑', hex: '#0066FF', three: 0x0066FF },
+            { name: '노랑', hex: '#FFD700', three: 0xFFD700 },
+            { name: '초록', hex: '#00FF00', three: 0x00FF00 },
+            { name: '주황', hex: '#FF8C00', three: 0xFF8C00 },
+            { name: '보라', hex: '#9370DB', three: 0x9370DB },
+            { name: '분홍', hex: '#FF69B4', three: 0xFF69B4 },
+            { name: '청록', hex: '#00CED1', three: 0x00CED1 },
+            { name: '자홍', hex: '#FF00FF', three: 0xFF00FF },
+            { name: '라임', hex: '#32CD32', three: 0x32CD32 },
+            { name: '하늘', hex: '#87CEEB', three: 0x87CEEB },
+            { name: '코랄', hex: '#FF7F50', three: 0xFF7F50 }
+        ];
+
+        let pointColors = []; // Store colors for each point
+
+        // Convert coordinates based on selected coordinate system
+        function convertCoordinates(x, y, z) {
+            if (coordinateSystem === 'unreal') {
+                // Unreal: X=forward, Y=right, Z=up
+                // Three.js: X=right, Y=up, Z=forward
+                // Conversion: Unreal(X,Y,Z) -> Three.js(Y,Z,X)
+                return { x: y, y: z, z: x };
+            } else {
+                // Standard coordinate system (no conversion)
+                return { x: x, y: y, z: z };
+            }
+        }
+
+        // Initialize Three.js scene
+        function initScene() {
+            const container = document.getElementById('canvas3d');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0a);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(
+                75,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(10, 10, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 10, 5);
+            scene.add(directionalLight);
+
+            // Add coordinate axes
+            addAxes();
+
+            // Add grid
+            const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+            scene.add(gridHelper);
+
+            // Mouse controls
+            addMouseControls();
+
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+
+            // Start animation loop
+            animate();
+        }
+
+        function createTextSprite(text, color = '#ffffff') {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.width = 128;
+            canvas.height = 64;
+
+            context.fillStyle = color;
+            context.font = 'Bold 40px Arial';
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(text, 64, 32);
+
+            const texture = new THREE.Texture(canvas);
+            texture.needsUpdate = true;
+
+            const material = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(1, 0.5, 1);
+
+            return sprite;
+        }
+
+        function addAxes() {
+            const axesHelper = new THREE.AxesHelper(10);
+            scene.add(axesHelper);
+
+            // X axis - Red
+            const xGeometry = new THREE.CylinderGeometry(0.05, 0.05, 10, 8);
+            const xMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const xAxis = new THREE.Mesh(xGeometry, xMaterial);
+            xAxis.rotation.z = Math.PI / 2;
+            xAxis.position.x = 5;
+            scene.add(xAxis);
+
+            // Y axis - Green
+            const yGeometry = new THREE.CylinderGeometry(0.05, 0.05, 10, 8);
+            const yMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+            const yAxis = new THREE.Mesh(yGeometry, yMaterial);
+            yAxis.position.y = 5;
+            scene.add(yAxis);
+
+            // Z axis - Blue
+            const zGeometry = new THREE.CylinderGeometry(0.05, 0.05, 10, 8);
+            const zMaterial = new THREE.MeshBasicMaterial({ color: 0x0000ff });
+            const zAxis = new THREE.Mesh(zGeometry, zMaterial);
+            zAxis.rotation.x = Math.PI / 2;
+            zAxis.position.z = 5;
+            scene.add(zAxis);
+
+            // Add tick marks and labels
+            addAxisTickMarks();
+        }
+
+        function clearAxisTickMarks() {
+            tickMarks.forEach(tickGroup => {
+                scene.remove(tickGroup);
+            });
+            tickMarks = [];
+        }
+
+        function addAxisTickMarks() {
+            // Clear existing tick marks
+            clearAxisTickMarks();
+
+            const tickSize = 0.3;
+            const labelOffset = 0.7;
+
+            // Calculate appropriate tick interval
+            // We want about 5-10 ticks per axis
+            const targetTicks = 10;
+            const tickInterval = Math.ceil(currentMaxCoord / targetTicks);
+
+            // Round to nice numbers (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, etc.)
+            let niceInterval;
+            const magnitude = Math.pow(10, Math.floor(Math.log10(tickInterval)));
+            const normalized = tickInterval / magnitude;
+            if (normalized <= 1) niceInterval = magnitude;
+            else if (normalized <= 2) niceInterval = 2 * magnitude;
+            else if (normalized <= 5) niceInterval = 5 * magnitude;
+            else niceInterval = 10 * magnitude;
+
+            // Generate tick positions in real coordinate space
+            const maxTick = Math.ceil(currentMaxCoord / niceInterval) * niceInterval;
+            const tickValues = [];
+            for (let v = -maxTick; v <= maxTick; v += niceInterval) {
+                if (Math.abs(v) <= currentMaxCoord) {
+                    tickValues.push(v);
+                }
+            }
+
+            // X axis ticks
+            tickValues.forEach(realValue => {
+                if (realValue === 0) return;
+
+                const displayPos = realValue * scaleFactor;
+                if (Math.abs(displayPos) > 10) return; // Skip if outside display range
+
+                const tickGroup = new THREE.Group();
+                tickGroup.userData.axis = 'x';
+                tickGroup.userData.value = displayPos;
+                tickGroup.userData.realValue = realValue;
+
+                // Tick mark line
+                const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(displayPos, 0, -tickSize),
+                    new THREE.Vector3(displayPos, 0, tickSize)
+                ]);
+                const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0xff0000 }));
+                tickGroup.add(tickLine);
+
+                // Label with real coordinate value
+                const label = createTextSprite(realValue.toString(), '#ff6666');
+                label.position.set(displayPos, 0, -labelOffset);
+                tickGroup.add(label);
+
+                scene.add(tickGroup);
+                tickMarks.push(tickGroup);
+            });
+
+            // Y axis ticks
+            tickValues.forEach(realValue => {
+                if (realValue === 0) return;
+
+                const displayPos = realValue * scaleFactor;
+                if (Math.abs(displayPos) > 10) return;
+
+                const tickGroup = new THREE.Group();
+                tickGroup.userData.axis = 'y';
+                tickGroup.userData.value = displayPos;
+                tickGroup.userData.realValue = realValue;
+
+                // Tick mark line
+                const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(-tickSize, displayPos, 0),
+                    new THREE.Vector3(tickSize, displayPos, 0)
+                ]);
+                const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
+                tickGroup.add(tickLine);
+
+                // Label with real coordinate value
+                const label = createTextSprite(realValue.toString(), '#66ff66');
+                label.position.set(-labelOffset, displayPos, 0);
+                tickGroup.add(label);
+
+                scene.add(tickGroup);
+                tickMarks.push(tickGroup);
+            });
+
+            // Z axis ticks
+            tickValues.forEach(realValue => {
+                if (realValue === 0) return;
+
+                const displayPos = realValue * scaleFactor;
+                if (Math.abs(displayPos) > 10) return;
+
+                const tickGroup = new THREE.Group();
+                tickGroup.userData.axis = 'z';
+                tickGroup.userData.value = displayPos;
+                tickGroup.userData.realValue = realValue;
+
+                // Tick mark line
+                const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(-tickSize, 0, displayPos),
+                    new THREE.Vector3(tickSize, 0, displayPos)
+                ]);
+                const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0x0000ff }));
+                tickGroup.add(tickLine);
+
+                // Label with real coordinate value
+                const label = createTextSprite(realValue.toString(), '#6666ff');
+                label.position.set(-labelOffset, 0, displayPos);
+                tickGroup.add(label);
+
+                scene.add(tickGroup);
+                tickMarks.push(tickGroup);
+            });
+        }
+
+        function addMouseControls() {
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+            let rotation = { x: 0, y: 0 };
+            let distance = 20;
+
+            const canvas = renderer.domElement;
+
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaX = e.clientX - previousMousePosition.x;
+                    const deltaY = e.clientY - previousMousePosition.y;
+
+                    rotation.y -= deltaX * 0.005;
+                    rotation.x += deltaY * 0.005;
+
+                    updateCameraPosition();
+
+                    previousMousePosition = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                isDragging = false;
+            });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                distance += e.deltaY * 0.01;
+                distance = Math.max(5, Math.min(50, distance));
+                updateCameraPosition();
+            });
+
+            function updateCameraPosition() {
+                camera.position.x = distance * Math.sin(rotation.y) * Math.cos(rotation.x);
+                camera.position.y = distance * Math.sin(rotation.x);
+                camera.position.z = distance * Math.cos(rotation.y) * Math.cos(rotation.x);
+                camera.lookAt(0, 0, 0);
+            }
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas3d');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function updateTickMarkPositions() {
+            const tickSize = 0.3;
+            const labelOffset = 0.7;
+
+            tickMarks.forEach(tickGroup => {
+                const axis = tickGroup.userData.axis;
+                const value = tickGroup.userData.value;
+                const realValue = tickGroup.userData.realValue;
+
+                // Remove old children
+                while (tickGroup.children.length > 0) {
+                    tickGroup.remove(tickGroup.children[0]);
+                }
+
+                if (axis === 'x') {
+                    // Determine which side to show ticks based on camera Z position
+                    const zSide = camera.position.z > 0 ? -1 : 1;
+
+                    const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(value, 0, zSide * -tickSize),
+                        new THREE.Vector3(value, 0, zSide * tickSize)
+                    ]);
+                    const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0xff0000 }));
+                    tickGroup.add(tickLine);
+
+                    const label = createTextSprite(realValue.toString(), '#ff6666');
+                    label.position.set(value, 0, zSide * -labelOffset);
+                    tickGroup.add(label);
+
+                } else if (axis === 'y') {
+                    // Determine which side to show ticks based on camera X position
+                    const xSide = camera.position.x > 0 ? -1 : 1;
+
+                    const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(xSide * -tickSize, value, 0),
+                        new THREE.Vector3(xSide * tickSize, value, 0)
+                    ]);
+                    const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0x00ff00 }));
+                    tickGroup.add(tickLine);
+
+                    const label = createTextSprite(realValue.toString(), '#66ff66');
+                    label.position.set(xSide * -labelOffset, value, 0);
+                    tickGroup.add(label);
+
+                } else if (axis === 'z') {
+                    // Determine which side to show ticks based on camera X position
+                    const xSide = camera.position.x > 0 ? -1 : 1;
+
+                    const tickGeometry = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(xSide * -tickSize, 0, value),
+                        new THREE.Vector3(xSide * tickSize, 0, value)
+                    ]);
+                    const tickLine = new THREE.Line(tickGeometry, new THREE.LineBasicMaterial({ color: 0x0000ff }));
+                    tickGroup.add(tickLine);
+
+                    const label = createTextSprite(realValue.toString(), '#6666ff');
+                    label.position.set(xSide * -labelOffset, 0, value);
+                    tickGroup.add(label);
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateTickMarkPositions();
+            renderer.render(scene, camera);
+        }
+
+        function drawCoordinates() {
+            const input = document.getElementById('coordinates').value;
+            const lines = input.trim().split('\n');
+
+            // Get selected coordinate system
+            const coordSystemRadios = document.getElementsByName('coordSystem');
+            for (const radio of coordSystemRadios) {
+                if (radio.checked) {
+                    coordinateSystem = radio.value;
+                    break;
+                }
+            }
+
+            coordinatePoints = [];
+            pointColors = [];
+            const listContainer = document.getElementById('coordinatesList');
+            listContainer.innerHTML = '<label>입력된 좌표:</label>';
+
+            // Clear previous points and lines
+            pointObjects.forEach(obj => scene.remove(obj));
+            pointObjects = [];
+            if (lineObject) {
+                scene.remove(lineObject);
+                lineObject = null;
+            }
+
+            // Parse coordinates
+            lines.forEach((line, index) => {
+                const coords = line.trim().split(',').map(Number);
+                if (coords.length === 3 && !coords.some(isNaN)) {
+                    coordinatePoints.push(coords);
+
+                    // Assign color sequentially (循環使用)
+                    const colorIndex = (coordinatePoints.length - 1) % namedColors.length;
+                    const pointColor = namedColors[colorIndex];
+                    pointColors.push(pointColor);
+
+                    // Add to list with color
+                    const item = document.createElement('div');
+                    item.className = 'coordinate-item';
+                    item.style.borderLeftColor = pointColor.hex;
+                    item.style.borderLeftWidth = '5px';
+                    const coordLabel = coordinateSystem === 'unreal' ? 'UE' : '';
+                    const colorSpan = `<span style="color: ${pointColor.hex}; font-weight: bold;">[${pointColor.name}]</span>`;
+                    item.innerHTML = `P${coordinatePoints.length}${coordLabel}: ${colorSpan} (${coords[0]}, ${coords[1]}, ${coords[2]})`;
+                    listContainer.appendChild(item);
+                }
+            });
+
+            if (coordinatePoints.length === 0) {
+                alert('유효한 좌표를 입력해주세요!');
+                return;
+            }
+
+            // Calculate scale factor based on coordinate range
+            let maxCoord = 0;
+            coordinatePoints.forEach(coords => {
+                const maxAbs = Math.max(Math.abs(coords[0]), Math.abs(coords[1]), Math.abs(coords[2]));
+                maxCoord = Math.max(maxCoord, maxAbs);
+            });
+
+            // Target display range is 10, so scale factor is targetRange / actualRange
+            const targetRange = 10;
+            scaleFactor = maxCoord > targetRange ? targetRange / maxCoord : 1;
+            currentMaxCoord = maxCoord;
+
+            console.log('Max coordinate value:', maxCoord);
+            console.log('Scale factor:', scaleFactor);
+            console.log('Scale ratio:', 1/scaleFactor);
+
+            // Update scale info display
+            const scaleInfo = document.getElementById('scaleInfo');
+            if (scaleFactor < 1) {
+                scaleInfo.textContent = `📏 스케일: 1:${(1/scaleFactor).toFixed(2)} (실제 좌표 ÷ ${(1/scaleFactor).toFixed(2)})`;
+                scaleInfo.classList.add('visible');
+            } else {
+                scaleInfo.textContent = '📏 스케일: 1:1';
+                scaleInfo.classList.remove('visible');
+            }
+
+            // Update coordinate system info display
+            const coordSystemInfo = document.getElementById('coordSystemInfo');
+            if (coordinateSystem === 'unreal') {
+                coordSystemInfo.textContent = '🎯 언리얼: 🔴X:전 🟢Y:우 🔵Z:상';
+            } else {
+                coordSystemInfo.textContent = '🎯 표준 3D: 🔴X:우 🟢Y:상 🔵Z:전';
+            }
+
+            // Regenerate axis tick marks with new scale
+            addAxisTickMarks();
+
+            // Draw points with scaling, coordinate system conversion, and random colors
+            coordinatePoints.forEach((coords, index) => {
+                const geometry = new THREE.SphereGeometry(0.3, 32, 32);
+                const pointColor = pointColors[index];
+                const material = new THREE.MeshPhongMaterial({
+                    color: pointColor.three,
+                    emissive: pointColor.three,
+                    emissiveIntensity: 0.3,
+                    shininess: 100
+                });
+                const sphere = new THREE.Mesh(geometry, material);
+
+                // Convert coordinates based on selected coordinate system
+                const converted = convertCoordinates(coords[0], coords[1], coords[2]);
+                sphere.position.set(
+                    converted.x * scaleFactor,
+                    converted.y * scaleFactor,
+                    converted.z * scaleFactor
+                );
+                scene.add(sphere);
+                pointObjects.push(sphere);
+            });
+
+            // Draw connecting lines with scaling and coordinate system conversion
+            if (coordinatePoints.length > 1) {
+                const points = coordinatePoints.map(coords => {
+                    const converted = convertCoordinates(coords[0], coords[1], coords[2]);
+                    return new THREE.Vector3(
+                        converted.x * scaleFactor,
+                        converted.y * scaleFactor,
+                        converted.z * scaleFactor
+                    );
+                });
+                const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+                const lineMaterial = new THREE.LineBasicMaterial({
+                    color: 0xffff00,
+                    linewidth: 2
+                });
+                lineObject = new THREE.Line(lineGeometry, lineMaterial);
+                scene.add(lineObject);
+            }
+        }
+
+        function clearCanvas() {
+            document.getElementById('coordinates').value = '';
+            coordinatePoints = [];
+            pointColors = [];
+
+            pointObjects.forEach(obj => scene.remove(obj));
+            pointObjects = [];
+
+            if (lineObject) {
+                scene.remove(lineObject);
+                lineObject = null;
+            }
+
+            const listContainer = document.getElementById('coordinatesList');
+            listContainer.innerHTML = '<label>입력된 좌표:</label>';
+
+            // Hide scale info
+            const scaleInfo = document.getElementById('scaleInfo');
+            scaleInfo.classList.remove('visible');
+
+            // Reset scale
+            scaleFactor = 1;
+            currentMaxCoord = 10;
+            addAxisTickMarks();
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', initScene);
+    </script>
+</body>
+</html>
